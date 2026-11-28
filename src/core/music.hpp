@@ -1,6 +1,8 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -41,6 +43,7 @@ std::string format_clock(double seconds);
 struct QueueEntry {
   std::string target;  // URL or file, as mpv knows it
   std::string title;   // empty until known (e.g. from a YouTube playlist)
+  std::int64_t id = 0;  // mpv's id for the entry, unique while mpv runs
 };
 
 // What repeats when a track ends.
@@ -51,6 +54,15 @@ enum class LoopMode { Off, Track, Queue };
 // YouTube is blocking yt-dlp or the internet is down, every try fails the
 // same way, and on YouTube each one makes the block last longer.
 inline constexpr int kMaxFailuresInARow = 2;
+
+// A short reason, for the screen, from one of yt-dlp's error lines
+// ("ERROR: [youtube] abc: Sign in to confirm you're not a bot. ...").
+std::string describe_ytdl_error(std::string_view message);
+// The reason describe_ytdl_error() gives when YouTube is blocking yt-dlp
+// (its "not a bot" check, or HTTP 429). It passes on its own, usually within
+// minutes, so the screen can say to wait.
+inline constexpr const char* kYouTubeBlocking =
+    "YouTube is blocking yt-dlp for now (\"not a bot\" check)";
 
 // What mpv is doing, built from the messages on its control socket.
 struct PlayerState {
@@ -63,12 +75,24 @@ struct PlayerState {
   std::string title;  // mpv's media-title
   std::string path;   // what was loaded (URL or file)
   std::string error;  // why the last file failed to play, if it did
+  // yt-dlp's error for the file loading now, if it gave one. It says more
+  // than mpv's "loading failed", e.g. that YouTube wants a sign-in.
+  std::string ytdl_error;
   int files_loaded = 0;  // counts mpv's file-loaded events
   int failures_in_a_row = 0;  // files that failed since one last loaded
-  // Set when kMaxFailuresInARow files failed in a row: why the last one did.
-  // The player then stops the queue (keeping it). Cleared when a file loads,
-  // or when you pick something to play.
+  // Why they failed: the latest reason, but YouTube's block (kYouTubeBlocking)
+  // wins once it's among them, since it's likely why the others failed too.
+  std::string failing_because;
+  // Set when kMaxFailuresInARow files failed in a row: failing_because at that
+  // point. The player then stops the queue (keeping it). Cleared when a file
+  // loads, or when you pick something to play.
   std::string gave_up;
+  // Queue entries that couldn't play, by id: why. Kept until they're tried
+  // again, so the queue can show it.
+  std::map<std::int64_t, std::string> failed;
+  // The last entry that couldn't play, until the track after it ends, so
+  // the screen can say what was skipped and why.
+  std::optional<std::int64_t> skipped;
   // mpv's playlist: tracks before the current one were played, tracks after
   // it are up next.
   std::vector<QueueEntry> queue;

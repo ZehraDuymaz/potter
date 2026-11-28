@@ -3,6 +3,7 @@
 #include <string>
 
 #include <ftxui/component/component.hpp>
+#include <ftxui/screen/string.hpp>
 
 #include "system/player.hpp"
 #include "system/search.hpp"
@@ -356,12 +357,24 @@ Element MusicScreen::render(Color accent) const {
     now.push_back(text("   nothing playing") | dim);
     now.push_back(text(""));
   }
+  // Which track was skipped and why, while the one after it plays.
+  const auto skipped =
+      std::find_if(state.queue.begin(), state.queue.end(), [&](const QueueEntry& e) {
+        return state.skipped && e.id == *state.skipped && state.failed.contains(e.id);
+      });
   if (!state.gave_up.empty() && !state.has_media() && !player_.loading()) {
     now.push_back(
         hbox({text("   "), paragraph("stopped: " + std::to_string(kMaxFailuresInARow) +
                                      " tracks in a row couldn't play - " + state.gave_up)}) |
         color(Color::Red));
+    if (state.gave_up == kYouTubeBlocking) {
+      now.push_back(text("   this can last a while - the README shows how to fix it") | dim);
+    }
     now.push_back(text("   enter on a track tries again - x stops and clears the queue") | dim);
+  } else if (skipped != state.queue.end()) {
+    now.push_back(hbox({text("   "), paragraph("couldn't play \"" + player_.entry_title(*skipped) +
+                                               "\": " + state.failed.at(skipped->id))}) |
+                  color(Color::Red));
   } else if (!state.error.empty()) {
     now.push_back(hbox({text("   "), paragraph(state.error)}) | color(Color::Red));
   }
@@ -417,10 +430,17 @@ Element MusicScreen::render(Color accent) const {
       const bool current = static_cast<int>(i) == state.queue_pos;
       const bool played = static_cast<int>(i) < state.queue_pos;
       Element mark = text(current ? "  ▶ " : "    ") | color(accent);
+      // Tracks that couldn't play say why, until they're tried again.
+      const auto failed = state.failed.find(state.queue[i].id);
+      const std::string why =
+          failed != state.failed.end() ? fit("  ✕ " + failed->second, (inner - 6) / 2) : "";
       Element row = hbox({
           mark,
           text(pad_left(std::to_string(i + 1), number_width) + ". ") | dim,
-          text(fit(player_.entry_title(state.queue[i]), inner - 6 - number_width)) | flex,
+          text(fit(player_.entry_title(state.queue[i]),
+                   inner - 6 - number_width - string_width(why))) |
+              flex,
+          text(why) | color(Color::Red),
       });
       if (played) row = row | dim;
       if (current) row = row | bold;

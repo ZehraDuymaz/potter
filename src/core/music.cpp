@@ -119,7 +119,8 @@ void apply_mpv_message(PlayerState& state, std::string_view line) {
         for (const auto& entry : *it) {
           if (!entry.is_object()) continue;
           state.queue.push_back({entry.value("filename", std::string()),
-                                 entry.value("title", std::string())});
+                                 entry.value("title", std::string()),
+                                 entry.value("id", std::int64_t{0})});
         }
       }
     } else if (name == "playlist-pos") {
@@ -131,23 +132,84 @@ void apply_mpv_message(PlayerState& state, std::string_view line) {
                               (it->is_boolean() && it->get<bool>()));
       (name == "loop-file" ? state.loop_file : state.loop_playlist) = on;
     }
+  } else if (event == "log-message") {
+    // yt-dlp's own error, passed on by mpv's ytdl hook. (The hook's own
+    // summary, "youtube-dl failed: ...", says less, so it's skipped.)
+    const std::string text = msg.value("text", std::string());
+    if (msg.value("prefix", "") == "ytdl_hook" && text.starts_with("ERROR:")) {
+      state.ytdl_error = trim(text);
+    }
   } else if (event == "start-file") {
     state.error.clear();
+    state.ytdl_error.clear();
+    state.failed.erase(msg.value("playlist_entry_id", std::int64_t{0}));  // tried again
     // The old file's position mustn't be mistaken for the new one's.
     state.time_pos.reset();
     state.duration.reset();
   } else if (event == "file-loaded") {
     ++state.files_loaded;
     state.failures_in_a_row = 0;
+    state.failing_because.clear();
     state.gave_up.clear();
   } else if (event == "end-file" && msg.value("reason", "") == "error") {
-    const std::string reason = msg.value("file_error", std::string("unknown error"));
+    const std::string reason = state.ytdl_error.empty()
+                                   ? msg.value("file_error", std::string("unknown error"))
+                                   : describe_ytdl_error(state.ytdl_error);
     state.error = "couldn't play this: " + reason;
+    // mpv's ids start at 1; mpv older than 0.33 sends none.
+    if (const auto id = msg.value("playlist_entry_id", std::int64_t{0}); id > 0) {
+      state.failed[id] = reason;
+      state.skipped = id;
+    }
+    if (reason == kYouTubeBlocking || state.failing_because != kYouTubeBlocking) {
+      state.failing_because = reason;
+    }
     if (++state.failures_in_a_row >= kMaxFailuresInARow) {
-      state.gave_up = reason;
+      state.gave_up = state.failing_because;
       state.failures_in_a_row = 0;
+      state.failing_because.clear();
+    }
+  } else if (event == "end-file") {
+    // The track after the skipped one is over (or was left): old news.
+    state.skipped.reset();
+  }
+}
+
+std::string describe_ytdl_error(std::string_view message) {
+  const auto has = [&](std::string_view part) {
+    return message.find(part) != std::string_view::npos;
+  };
+  // YouTube's answer to too many requests from one connection. It passes on
+  // its own, usually within minutes.
+  if (has("not a bot") || has("429") || has("Too Many Requests")) return kYouTubeBlocking;
+  if (has("confirm your age")) return "age-restricted video, YouTube wants a sign-in";
+  if (has("Private video")) return "private video";
+  if (has("Video unavailable") || has("has been removed") || has("video is not available")) {
+    return "video unavailable";
+  }
+  if (has("resolve") || has("Name or service not known") || has("Network is unreachable") ||
+      has("No route to host") || has("timed out")) {
+    return "can't reach the site - check your internet";
+  }
+
+  // Anything else: the first sentence, without "ERROR: [youtube] abc123: ".
+  std::string_view rest = trim(message);
+  if (rest.starts_with("ERROR:")) rest = trim(rest.substr(6));
+  if (rest.starts_with("[")) {
+    if (const std::size_t at = rest.find(": "); at != std::string_view::npos) {
+      rest = rest.substr(at + 2);
     }
   }
+  if (const std::size_t end = rest.find(". "); end != std::string_view::npos) {
+    rest = rest.substr(0, end);
+  }
+  if (rest.size() > 100) {
+    std::size_t cut = 100;
+    // Don't cut a UTF-8 character in half.
+    while (cut > 0 && (static_cast<unsigned char>(rest[cut]) & 0xC0) == 0x80) --cut;
+    rest = rest.substr(0, cut);
+  }
+  return rest.empty() ? "yt-dlp failed" : std::string(rest);
 }
 
 bool Favorites::add(std::string title, std::string target) {

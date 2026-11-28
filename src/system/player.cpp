@@ -191,6 +191,8 @@ void MpvPlayer::io_loop(std::stop_token stop) {
   for (int i = 0; i < static_cast<int>(std::size(kObserved)); ++i) {
     initial += nlohmann::json{{"command", {"observe_property", i + 1, kObserved[i]}}}.dump() + "\n";
   }
+  // Errors only: they carry yt-dlp's reason when a YouTube track fails.
+  initial += command_line({"request_log_messages", "error"});
   bool ok = write_all(fd, initial);
   {
     std::lock_guard lock(mutex_);
@@ -280,6 +282,7 @@ void MpvPlayer::begin_request(const std::string& target, const std::string& titl
   // Picking something is a fresh start: it gets its own tries.
   state_.gave_up.clear();
   state_.failures_in_a_row = 0;
+  state_.failing_because.clear();
 }
 
 bool MpvPlayer::play(const std::string& target, const std::string& title) {
