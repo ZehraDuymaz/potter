@@ -46,6 +46,12 @@ struct QueueEntry {
 // What repeats when a track ends.
 enum class LoopMode { Off, Track, Queue };
 
+// After this many tracks fail in a row, potter stops the queue instead of
+// trying the rest: one bad track (a deleted video) is skipped, but when
+// YouTube is blocking yt-dlp or the internet is down, every try fails the
+// same way, and on YouTube each one makes the block last longer.
+inline constexpr int kMaxFailuresInARow = 2;
+
 // What mpv is doing, built from the messages on its control socket.
 struct PlayerState {
   bool connected = false;  // mpv is running and potter is talking to it
@@ -58,6 +64,11 @@ struct PlayerState {
   std::string path;   // what was loaded (URL or file)
   std::string error;  // why the last file failed to play, if it did
   int files_loaded = 0;  // counts mpv's file-loaded events
+  int failures_in_a_row = 0;  // files that failed since one last loaded
+  // Set when kMaxFailuresInARow files failed in a row: why the last one did.
+  // The player then stops the queue (keeping it). Cleared when a file loads,
+  // or when you pick something to play.
+  std::string gave_up;
   // mpv's playlist: tracks before the current one were played, tracks after
   // it are up next.
   std::vector<QueueEntry> queue;

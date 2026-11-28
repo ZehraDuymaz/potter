@@ -198,6 +198,7 @@ void MpvPlayer::io_loop(std::stop_token stop) {
   }
 
   std::string pending;  // incoming bytes not yet ending in a newline
+  bool stopped_for_failures = false;  // sent the stop for the current state_.gave_up
   char buf[8192];
   while (ok && !stop.stop_requested()) {
     pollfd fds[2] = {{fd, POLLIN, 0}, {wake_[0], POLLIN, 0}};
@@ -230,6 +231,14 @@ void MpvPlayer::io_loop(std::stop_token stop) {
         requested_ = false;
         pending_seek_.reset();
       }
+      // Several tracks failed in a row: stop rather than let mpv try the rest
+      // of the queue, which would fail the same way (and, on YouTube, keep
+      // its block going). The queue stays, ready for another try.
+      const bool gave_up = !state_.gave_up.empty();
+      if (gave_up && !stopped_for_failures) {
+        outbox_.push_back(command_line({"stop", "keep-playlist"}));
+      }
+      stopped_for_failures = gave_up;
     }
   }
 
@@ -268,6 +277,9 @@ void MpvPlayer::begin_request(const std::string& target, const std::string& titl
   loaded_at_request_ = state_.files_loaded;
   pending_seek_.reset();
   state_.error.clear();
+  // Picking something is a fresh start: it gets its own tries.
+  state_.gave_up.clear();
+  state_.failures_in_a_row = 0;
 }
 
 bool MpvPlayer::play(const std::string& target, const std::string& title) {

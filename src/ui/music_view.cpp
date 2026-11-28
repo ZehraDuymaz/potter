@@ -356,7 +356,15 @@ Element MusicScreen::render(Color accent) const {
     now.push_back(text("   nothing playing") | dim);
     now.push_back(text(""));
   }
-  if (!state.error.empty()) now.push_back(text("   " + state.error) | color(Color::Red));
+  if (!state.gave_up.empty() && !state.has_media() && !player_.loading()) {
+    now.push_back(
+        hbox({text("   "), paragraph("stopped: " + std::to_string(kMaxFailuresInARow) +
+                                     " tracks in a row couldn't play - " + state.gave_up)}) |
+        color(Color::Red));
+    now.push_back(text("   enter on a track tries again - x stops and clears the queue") | dim);
+  } else if (!state.error.empty()) {
+    now.push_back(hbox({text("   "), paragraph(state.error)}) | color(Color::Red));
+  }
   if (const auto at = resume_offer()) {
     now.push_back(text("   you left off at " + format_clock(*at) + " - press r to resume") |
                   color(accent));
@@ -446,11 +454,11 @@ Element MusicScreen::render(Color accent) const {
         text("tip: links (https://…) and paths (~/Music/…) play directly") | dim,
     });
   } else {
-    const auto lines = wrap_hints({"/ search", "enter play", "e add to queue", "f favorite",
-                                   "↑↓ jk move", "tab next section", "dd remove", "x stop",
-                                   "p pause", "+/- volume", "← → seek 10s", "0-9 jump",
-                                   "< > previous/next", "l loop", "c clear queue", "esc close"},
-                                  inner);
+    const auto lines = wrap_hints(
+        {"/ search", "enter play", "e add to queue", "f favorite", "↑↓ jk move", "tab next section",
+         "dd remove", "x stop + clear queue", "p pause", "+/- volume", "← → seek 10s", "0-9 jump",
+         "< > previous/next", "l loop", "c clear queue", "esc close"},
+        inner);
     Elements hint_rows;
     for (const std::string& line : lines) hint_rows.push_back(text(line) | dim);
     // A message takes the first line's place, so the screen doesn't jump.

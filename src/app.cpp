@@ -345,6 +345,11 @@ std::string App::today_line() const {
 std::string App::music_line() const {
   if (player_.state().has_media()) return "♪ " + player_.display_title();
   if (player_.loading()) return "♪ loading " + player_.display_title() + "…";
+  // The queue stopped after tracks kept failing; say why, or it looks like
+  // the music just ended.
+  if (const std::string why = player_.state().gave_up; !why.empty()) {
+    return "♪ music stopped: " + why + " - m for the queue";
+  }
   return "";
 }
 

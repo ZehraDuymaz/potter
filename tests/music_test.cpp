@@ -122,6 +122,38 @@ static void follows_mpv_messages() {
   CHECK(s.idle);
 }
 
+static void gives_up_after_failures_in_a_row() {
+  PlayerState s;
+  s.connected = true;
+  apply_mpv_message(s, R"({"event":"start-file","playlist_entry_id":2})");
+  apply_mpv_message(
+      s,
+      R"({"event":"end-file","reason":"error","playlist_entry_id":2,"file_error":"loading failed"})");
+  CHECK(s.failures_in_a_row == 1);
+  CHECK(s.gave_up.empty());  // one bad track is just skipped
+
+  apply_mpv_message(s, R"({"event":"start-file","playlist_entry_id":3})");
+  apply_mpv_message(
+      s,
+      R"({"event":"end-file","reason":"error","playlist_entry_id":3,"file_error":"loading failed"})");
+  CHECK(s.gave_up == "loading failed");
+  // The track mpv starts meanwhile doesn't hide why it stopped.
+  apply_mpv_message(s, R"({"event":"start-file","playlist_entry_id":4})");
+  apply_mpv_message(s, R"({"event":"end-file","reason":"stop","playlist_entry_id":4})");
+  CHECK(s.error.empty());
+  CHECK(s.gave_up == "loading failed");
+
+  // A track that plays resets it all.
+  apply_mpv_message(s, R"({"event":"start-file","playlist_entry_id":5})");
+  apply_mpv_message(
+      s,
+      R"({"event":"end-file","reason":"error","playlist_entry_id":5,"file_error":"loading failed"})");
+  apply_mpv_message(s, R"({"event":"start-file","playlist_entry_id":6})");
+  apply_mpv_message(s, R"({"event":"file-loaded"})");
+  CHECK(s.gave_up.empty());
+  CHECK(s.failures_in_a_row == 0);
+}
+
 static void follows_the_queue() {
   PlayerState s;
   CHECK(s.queue.empty());
@@ -264,6 +296,7 @@ int main() {
   parses_yt_dlp_lines();
   formats_clock();
   follows_mpv_messages();
+  gives_up_after_failures_in_a_row();
   follows_the_queue();
   manages_favorites();
   makes_track_keys();

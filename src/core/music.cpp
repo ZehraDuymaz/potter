@@ -138,8 +138,15 @@ void apply_mpv_message(PlayerState& state, std::string_view line) {
     state.duration.reset();
   } else if (event == "file-loaded") {
     ++state.files_loaded;
+    state.failures_in_a_row = 0;
+    state.gave_up.clear();
   } else if (event == "end-file" && msg.value("reason", "") == "error") {
-    state.error = "couldn't play this: " + msg.value("file_error", std::string("unknown error"));
+    const std::string reason = msg.value("file_error", std::string("unknown error"));
+    state.error = "couldn't play this: " + reason;
+    if (++state.failures_in_a_row >= kMaxFailuresInARow) {
+      state.gave_up = reason;
+      state.failures_in_a_row = 0;
+    }
   }
 }
 
