@@ -5,6 +5,18 @@ Versions follow [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-11-29
+
+### Fixed
+- A YouTube queue no longer burns through every track when YouTube blocks yt-dlp (#13, #14, thanks @catrobe). One track that can't play, like a deleted video in a playlist, is still skipped, but after 2 tracks in a row fail potter stops and keeps the queue. `enter` on a track tries again.
+- When a track can't play, potter now says why instead of mpv's "loading failed": YouTube blocking yt-dlp ("not a bot" check or HTTP 429), a private, age-restricted or unavailable video, or no internet. Tracks that couldn't play are marked with the reason in the queue until they're tried again.
+
+### Added
+- A `youtube_login` setting under `[music]` (#14): `youtube_login = "firefox"`, or `"firefox:<profile folder>"` for a Firefox-based browser like Zen, lets yt-dlp use that browser's YouTube login when YouTube keeps blocking it. Profile folders with spaces work, and `~` is expanded. The README has a troubleshooting entry for it.
+
+### Changed
+- The music screen's `x` hint now says it also clears the queue.
+
 ## [0.9.0] - 2026-11-27
 
 ### Added
