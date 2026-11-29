@@ -162,6 +162,9 @@ static void explains_yt_dlp_errors() {
   // "lakes" in a real playlist: it exists, but YouTube won't play it anywhere.
   CHECK(describe_ytdl_error("ERROR: [youtube] eHpeNuue8I8: This video is not available") ==
         "video unavailable");
+  // "429" in the video id isn't YouTube blocking.
+  CHECK(describe_ytdl_error("ERROR: [youtube] ab429cdEfGh: Video unavailable") ==
+        "video unavailable");
   CHECK(
       describe_ytdl_error(
           "ERROR: [generic] a: Unable to download webpage: HTTPSConnection(host='nothing.invalid', "

@@ -221,6 +221,8 @@ Sometimes YouTube answers yt-dlp with "Sign in to confirm you're not a bot" (or 
 
   If tracks then fail with "Requested format is not available", update yt-dlp (below): with a login it needs a newer one.
 
+  If your `mpv_args` has `--ytdl-raw-options=...`, change it to `--ytdl-raw-options-append=...` (one per option): the plain one replaces all of yt-dlp's options, the login included.
+
   yt-dlp then makes its requests as your account, so keep it for music, not for downloading in bulk. YouTube can flag accounts that ask for a lot, so a second account is the safe choice. See yt-dlp's [FAQ on cookies](https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp).
 
 `x` in the music screen stops the music and clears the whole queue; `c` clears just what's up next.

@@ -204,8 +204,11 @@ std::string describe_ytdl_error(std::string_view message) {
     return message.find(part) != std::string_view::npos;
   };
   // YouTube's answer to too many requests from one connection. It passes on
-  // its own, usually within minutes.
-  if (has("not a bot") || has("429") || has("Too Many Requests")) return kYouTubeBlocking;
+  // its own, usually within minutes. ("HTTP Error 429", not just "429": a
+  // video id can have those digits in it.)
+  if (has("not a bot") || has("HTTP Error 429") || has("Too Many Requests")) {
+    return kYouTubeBlocking;
+  }
   if (has("confirm your age")) return "age-restricted video, YouTube wants a sign-in";
   if (has("Private video")) return "private video";
   if (has("Video unavailable") || has("has been removed") || has("video is not available")) {
