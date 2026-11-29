@@ -29,7 +29,10 @@ App::App(Config config, Paths paths, std::function<void()> quit)
       paths_(std::move(paths)),
       quit_(std::move(quit)),
       timer_(config_.timer),
-      player_(config_.music_volume, config_.mpv_args) {
+      player_(config_.music_volume, config_.mpv_args, "music", config_.youtube_login) {
+  if (std::string problem = youtube_login_problem(config_.youtube_login); !problem.empty()) {
+    status_ = problem;
+  }
   std::string error;
   if (!tasks_.load(paths_.tasks, &error)) status_ = error;
   if (!history_.load(paths_.history, &error)) status_ = error;

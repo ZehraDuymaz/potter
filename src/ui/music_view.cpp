@@ -368,7 +368,10 @@ Element MusicScreen::render(Color accent) const {
                                      " tracks in a row couldn't play - " + state.gave_up)}) |
         color(Color::Red));
     if (state.gave_up == kYouTubeBlocking) {
-      now.push_back(text("   this can last a while - the README shows how to fix it") | dim);
+      now.push_back(text(config_.youtube_login.empty()
+                             ? "   youtube_login in the config usually fixes this - see the README"
+                             : "   is your youtube_login browser signed in to YouTube?") |
+                    dim);
     }
     now.push_back(text("   enter on a track tries again - x stops and clears the queue") | dim);
   } else if (skipped != state.queue.end()) {

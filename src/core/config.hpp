@@ -51,6 +51,9 @@ struct Config {
   bool pause_music_on_breaks = true;  // pause during breaks, resume on focus
   int music_search_results = 5;       // 1-20
   std::string mpv_args;               // extra mpv options, e.g. "--audio-device=..."
+  // Browser whose YouTube login yt-dlp uses, e.g. "firefox" (see
+  // youtube_login_option in core/music.hpp). Empty: none.
+  std::string youtube_login;
 };
 
 // $XDG_CONFIG_HOME/potter/config.toml, or ~/.config/potter/config.toml.

@@ -96,8 +96,11 @@ bool write_all(int fd, const std::string& data) {
 
 }  // namespace
 
-MpvPlayer::MpvPlayer(int volume, std::string extra_args, const std::string& name)
-    : volume_(std::clamp(volume, 0, 100)), extra_args_(std::move(extra_args)) {
+MpvPlayer::MpvPlayer(int volume, std::string extra_args, const std::string& name,
+                     std::string_view youtube_login)
+    : volume_(std::clamp(volume, 0, 100)),
+      extra_args_(std::move(extra_args)),
+      login_option_(youtube_login_option(youtube_login)) {
   const std::string base = "potter-mpv-" + std::to_string(getpid()) + "-" + name;
   socket_path_ = (runtime_dir() / (base + ".sock")).string();
   script_path_ = (runtime_dir() / (base + "-youtube.lua")).string();
@@ -155,6 +158,8 @@ bool MpvPlayer::ensure_started() {
       std::string("--loop-file=") + (loop_ == LoopMode::Track ? "inf" : "no"),
       std::string("--loop-playlist=") + (loop_ == LoopMode::Queue ? "inf" : "no"),
   };
+  // One argument on its own: a profile folder can have spaces in it.
+  if (!login_option_.empty()) args.push_back(login_option_);
   std::istringstream extra(extra_args_);
   for (std::string arg; extra >> arg;) args.push_back(arg);
 

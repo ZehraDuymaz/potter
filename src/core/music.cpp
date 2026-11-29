@@ -54,6 +54,30 @@ std::string expand_home(std::string path) {
   return path;
 }
 
+std::string youtube_login_option(std::string_view browser) {
+  if (!youtube_login_problem(browser).empty()) return {};
+  std::string value(trim(browser));
+  if (value.empty()) return {};
+  // A profile folder after the ':'. yt-dlp doesn't expand ~ in it.
+  if (const auto colon = value.find(':'); colon != std::string::npos) {
+    value = value.substr(0, colon + 1) + expand_home(value.substr(colon + 1));
+  }
+  return "--ytdl-raw-options-append=cookies-from-browser=" + value;
+}
+
+std::string youtube_login_problem(std::string_view browser) {
+  browser = trim(browser);
+  if (browser.empty()) return {};
+  // The browser's name comes before an optional +KEYRING or :PROFILE.
+  std::string name(browser.substr(0, browser.find_first_of("+:")));
+  std::ranges::transform(name, name.begin(), [](unsigned char c) { return std::tolower(c); });
+  // The browsers yt-dlp can take cookies from.
+  static constexpr std::string_view kBrowsers[] = {"brave", "chrome", "chromium", "edge", "firefox",
+                                                   "opera", "safari", "vivaldi",  "whale"};
+  if (std::ranges::find(kBrowsers, name) != std::end(kBrowsers)) return {};
+  return "youtube_login: \"" + name + "\" isn't a browser yt-dlp knows - see the README";
+}
+
 std::string search_print_template() {
   const std::string sep(1, kSearchFieldSep);
   return "%(id)s" + sep + "%(title)s" + sep + "%(channel)s" + sep + "%(duration)s";

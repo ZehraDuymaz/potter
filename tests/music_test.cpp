@@ -39,6 +39,29 @@ static void expands_home() {
   CHECK(expand_home("/etc/~x") == "/etc/~x");
 }
 
+static void builds_the_youtube_login_option() {
+  setenv("HOME", "/home/test", 1);
+  const std::string option = "--ytdl-raw-options-append=cookies-from-browser=";
+  CHECK(youtube_login_option("").empty());
+  CHECK(youtube_login_option("  ").empty());
+  CHECK(youtube_login_option("firefox") == option + "firefox");
+  CHECK(youtube_login_option(" Chrome ") == option + "Chrome");
+  CHECK(youtube_login_option("chromium+gnomekeyring:Profile 1") ==
+        option + "chromium+gnomekeyring:Profile 1");
+  // A Zen profile: ~ expanded, the spaces kept (it's one argument).
+  CHECK(youtube_login_option("firefox:~/.zen/ab12.Default (release)") ==
+        option + "firefox:/home/test/.zen/ab12.Default (release)");
+  CHECK(youtube_login_option("firefox:/abs/path") == option + "firefox:/abs/path");
+  CHECK(youtube_login_option("zen").empty());  // yt-dlp would fail every track
+
+  CHECK(youtube_login_problem("").empty());
+  CHECK(youtube_login_problem("firefox").empty());
+  CHECK(youtube_login_problem("Firefox:~/.zen/x").empty());
+  CHECK(youtube_login_problem("brave+kwallet").empty());
+  CHECK(youtube_login_problem("zen").find("\"zen\"") != std::string::npos);
+  CHECK(!youtube_login_problem("~/.zen/x").empty());
+}
+
 static void parses_yt_dlp_lines() {
   const std::string sep(1, kSearchFieldSep);
   // Real lines from `yt-dlp --flat-playlist --print <template> ytsearch5:...`.
@@ -392,6 +415,7 @@ static void remembers_positions() {
 int main() {
   classifies_input_like_play();
   expands_home();
+  builds_the_youtube_login_option();
   parses_yt_dlp_lines();
   formats_clock();
   follows_mpv_messages();

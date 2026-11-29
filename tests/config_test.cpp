@@ -98,6 +98,7 @@ static void saves_and_loads_every_setting() {
   config.pause_music_on_breaks = false;
   config.music_search_results = 12;
   config.mpv_args = "--audio-device=pipewire \"--title=a b\"";
+  config.youtube_login = "firefox:~/.zen/ab12.Default (release)";
 
   std::string error;
   CHECK(save_config(config, path, &error));
@@ -126,6 +127,7 @@ static void saves_and_loads_every_setting() {
   CHECK(!loaded.pause_music_on_breaks);
   CHECK(loaded.music_search_results == 12);
   CHECK(loaded.mpv_args == config.mpv_args);  // quotes survive
+  CHECK(loaded.youtube_login == config.youtube_login);
 }
 
 // A config from an older potter only has some sections. Everything it
@@ -149,6 +151,7 @@ something = true
   CHECK(config.daily_goal_minutes == 100);
   CHECK(config.music_volume == 70);
   CHECK(config.mpv_args.empty());
+  CHECK(config.youtube_login.empty());
   CHECK(config.task_priorities);  // on by default
   CHECK(!config.sort_tasks_by_priority);
 

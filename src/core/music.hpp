@@ -19,6 +19,15 @@ InputKind classify_input(std::string_view text);
 // "~/Music" -> "/home/me/Music".
 std::string expand_home(std::string path);
 
+// The youtube_login setting lets yt-dlp use a browser's YouTube login (its
+// cookies): a browser like "firefox", or "firefox:~/.zen/<profile folder>"
+// for one built on Firefox. Same as yt-dlp's --cookies-from-browser.
+//
+// The mpv option for it, or "" when the setting is empty or has a problem.
+std::string youtube_login_option(std::string_view browser);
+// What's wrong with the setting, or "" when it's fine or empty.
+std::string youtube_login_problem(std::string_view browser);
+
 // One YouTube search result, as printed by yt-dlp.
 struct SearchResult {
   std::string id;
@@ -59,8 +68,8 @@ inline constexpr int kMaxFailuresInARow = 2;
 // ("ERROR: [youtube] abc: Sign in to confirm you're not a bot. ...").
 std::string describe_ytdl_error(std::string_view message);
 // The reason describe_ytdl_error() gives when YouTube is blocking yt-dlp
-// (its "not a bot" check, or HTTP 429). It passes on its own, usually within
-// minutes, so the screen can say to wait.
+// (its "not a bot" check, or HTTP 429). It can pass on its own after a
+// while; a YouTube login (youtube_login) gets past it.
 inline constexpr const char* kYouTubeBlocking =
     "YouTube is blocking yt-dlp for now (\"not a bot\" check)";
 

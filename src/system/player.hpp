@@ -20,7 +20,9 @@ namespace potter {
 class MpvPlayer {
  public:
   // `name` keeps the control sockets of several players apart.
-  MpvPlayer(int volume, std::string extra_args, const std::string& name = "music");
+  // `youtube_login` is the youtube_login setting (see youtube_login_option).
+  MpvPlayer(int volume, std::string extra_args, const std::string& name = "music",
+            std::string_view youtube_login = {});
   ~MpvPlayer();
   MpvPlayer(const MpvPlayer&) = delete;
   MpvPlayer& operator=(const MpvPlayer&) = delete;
@@ -85,6 +87,7 @@ class MpvPlayer {
   int volume_;
   LoopMode loop_ = LoopMode::Off;
   std::string extra_args_;
+  std::string login_option_;  // from youtube_login, "" for none
   std::string socket_path_;
   std::string script_path_;  // kWaitScript, written when mpv starts
   pid_t pid_ = -1;
