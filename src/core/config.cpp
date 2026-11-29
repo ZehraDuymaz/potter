@@ -118,6 +118,7 @@ Config load_config(const std::filesystem::path& path, std::string* error) {
       config.music_search_results = static_cast<int>(std::clamp<int64_t>(*v, 1, 20));
     }
     config.mpv_args = (*t)["mpv_args"].value_or(config.mpv_args);
+    config.youtube_login = (*t)["youtube_login"].value_or(config.youtube_login);
   }
 
   return config;
@@ -164,6 +165,7 @@ bool save_config(const Config& config, const std::filesystem::path& path, std::s
            {"pause_on_breaks", config.pause_music_on_breaks},
            {"search_results", config.music_search_results},
            {"mpv_args", config.mpv_args},
+           {"youtube_login", config.youtube_login},
        }},
   };
 

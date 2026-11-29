@@ -96,8 +96,11 @@ bool write_all(int fd, const std::string& data) {
 
 }  // namespace
 
-MpvPlayer::MpvPlayer(int volume, std::string extra_args, const std::string& name)
-    : volume_(std::clamp(volume, 0, 100)), extra_args_(std::move(extra_args)) {
+MpvPlayer::MpvPlayer(int volume, std::string extra_args, const std::string& name,
+                     std::string_view youtube_login)
+    : volume_(std::clamp(volume, 0, 100)),
+      extra_args_(std::move(extra_args)),
+      login_option_(youtube_login_option(youtube_login)) {
   const std::string base = "potter-mpv-" + std::to_string(getpid()) + "-" + name;
   socket_path_ = (runtime_dir() / (base + ".sock")).string();
   script_path_ = (runtime_dir() / (base + "-youtube.lua")).string();
@@ -155,6 +158,8 @@ bool MpvPlayer::ensure_started() {
       std::string("--loop-file=") + (loop_ == LoopMode::Track ? "inf" : "no"),
       std::string("--loop-playlist=") + (loop_ == LoopMode::Queue ? "inf" : "no"),
   };
+  // One argument on its own: a profile folder can have spaces in it.
+  if (!login_option_.empty()) args.push_back(login_option_);
   std::istringstream extra(extra_args_);
   for (std::string arg; extra >> arg;) args.push_back(arg);
 
@@ -191,6 +196,8 @@ void MpvPlayer::io_loop(std::stop_token stop) {
   for (int i = 0; i < static_cast<int>(std::size(kObserved)); ++i) {
     initial += nlohmann::json{{"command", {"observe_property", i + 1, kObserved[i]}}}.dump() + "\n";
   }
+  // Errors only: they carry yt-dlp's reason when a YouTube track fails.
+  initial += command_line({"request_log_messages", "error"});
   bool ok = write_all(fd, initial);
   {
     std::lock_guard lock(mutex_);
@@ -198,6 +205,7 @@ void MpvPlayer::io_loop(std::stop_token stop) {
   }
 
   std::string pending;  // incoming bytes not yet ending in a newline
+  bool stopped_for_failures = false;  // sent the stop for the current state_.gave_up
   char buf[8192];
   while (ok && !stop.stop_requested()) {
     pollfd fds[2] = {{fd, POLLIN, 0}, {wake_[0], POLLIN, 0}};
@@ -230,6 +238,14 @@ void MpvPlayer::io_loop(std::stop_token stop) {
         requested_ = false;
         pending_seek_.reset();
       }
+      // Several tracks failed in a row: stop rather than let mpv try the rest
+      // of the queue, which would fail the same way (and, on YouTube, keep
+      // its block going). The queue stays, ready for another try.
+      const bool gave_up = !state_.gave_up.empty();
+      if (gave_up && !stopped_for_failures) {
+        outbox_.push_back(command_line({"stop", "keep-playlist"}));
+      }
+      stopped_for_failures = gave_up;
     }
   }
 
@@ -268,6 +284,10 @@ void MpvPlayer::begin_request(const std::string& target, const std::string& titl
   loaded_at_request_ = state_.files_loaded;
   pending_seek_.reset();
   state_.error.clear();
+  // Picking something is a fresh start: it gets its own tries.
+  state_.gave_up.clear();
+  state_.failures_in_a_row = 0;
+  state_.failing_because.clear();
 }
 
 bool MpvPlayer::play(const std::string& target, const std::string& title) {

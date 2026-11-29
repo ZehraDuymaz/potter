@@ -202,6 +202,29 @@ YouTube sometimes refuses the audio link yt-dlp hands to mpv (HTTP error 403). p
 mpv --no-video "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
 ```
 
+### Music stops with "YouTube is blocking yt-dlp for now"
+
+Sometimes YouTube answers yt-dlp with "Sign in to confirm you're not a bot" (or HTTP 429) instead of the video. YouTube decides this for your whole connection (IP address), and it can last anywhere from a few minutes to hours; asking for a lot in a short time makes it more likely. Every track then fails to load, so potter stops the queue after 2 tracks in a row fail (the queue stays): trying the rest would fail the same way and make the block worse. A single bad track, like a deleted video in a playlist, is just skipped.
+
+- **Wait a while**, then press `enter` on a track in the queue. Sometimes the block passes on its own, but not always soon.
+- **If it doesn't pass**, do what yt-dlp itself suggests: let it use the YouTube login of a browser you're signed in with (yt-dlp has no YouTube sign-in of its own). Add this under `[music]` in `~/.config/potter/config.toml` with your browser (`firefox`, `chrome`, `chromium`, `brave`, `edge`, `opera`, `vivaldi`), then restart potter:
+
+  ```toml
+  youtube_login = "firefox"
+  ```
+
+  For a browser built on Firefox that yt-dlp doesn't know by name, like Zen, give `firefox` and the browser's profile folder (the one with `cookies.sqlite` in it):
+
+  ```toml
+  youtube_login = "firefox:~/.zen/abcd1234.Default (release)"
+  ```
+
+  If tracks then fail with "Requested format is not available", update yt-dlp (below): with a login it needs a newer one.
+
+  yt-dlp then makes its requests as your account, so keep it for music, not for downloading in bulk. YouTube can flag accounts that ask for a lot, so a second account is the safe choice. See yt-dlp's [FAQ on cookies](https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp).
+
+`x` in the music screen stops the music and clears the whole queue; `c` clears just what's up next.
+
 ### YouTube search shows "search failed"
 
 YouTube changes often, and an old `yt-dlp` stops working. Update it (`sudo pacman -Syu yt-dlp`, `brew upgrade yt-dlp`, or `yt-dlp -U` if you installed it yourself).

@@ -29,7 +29,10 @@ App::App(Config config, Paths paths, std::function<void()> quit)
       paths_(std::move(paths)),
       quit_(std::move(quit)),
       timer_(config_.timer),
-      player_(config_.music_volume, config_.mpv_args) {
+      player_(config_.music_volume, config_.mpv_args, "music", config_.youtube_login) {
+  if (std::string problem = youtube_login_problem(config_.youtube_login); !problem.empty()) {
+    status_ = problem;
+  }
   std::string error;
   if (!tasks_.load(paths_.tasks, &error)) status_ = error;
   if (!history_.load(paths_.history, &error)) status_ = error;
@@ -345,6 +348,11 @@ std::string App::today_line() const {
 std::string App::music_line() const {
   if (player_.state().has_media()) return "♪ " + player_.display_title();
   if (player_.loading()) return "♪ loading " + player_.display_title() + "…";
+  // The queue stopped after tracks kept failing; say why, or it looks like
+  // the music just ended.
+  if (const std::string why = player_.state().gave_up; !why.empty()) {
+    return "♪ music stopped: " + why + " - m for the queue";
+  }
   return "";
 }
 
