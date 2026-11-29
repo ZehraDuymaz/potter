@@ -1,7 +1,7 @@
 # Maintainer: Zehra Duymaz
 pkgname=potter-bin
 _pkgname=potter
-pkgver=0.9.0
+pkgver=0.9.1
 pkgrel=1
 pkgdesc="Lightweight terminal Pomodoro timer with tasks, focus history and music (static release binary)"
 arch=('x86_64' 'aarch64')
@@ -15,8 +15,8 @@ optdepends=('mpv: music'
 options=('!strip' '!debug')
 source_x86_64=("$_pkgname-$pkgver-x86_64.tar.gz::$url/releases/download/v$pkgver/$_pkgname-linux-x86_64.tar.gz")
 source_aarch64=("$_pkgname-$pkgver-aarch64.tar.gz::$url/releases/download/v$pkgver/$_pkgname-linux-aarch64.tar.gz")
-sha256sums_x86_64=('af6fe49babd5ad78c0d150c7bef2b68177cddc5d36d3ce479a811a187bd0ed74')
-sha256sums_aarch64=('11f610d57de48b21985d5246c70d669f2b1bbc0bf3616cb1d57b72f980ff7cac')
+sha256sums_x86_64=('bda0acabc5545cc59fa04498b4d5b47bdca388cea26d0a4d62a383a3165f1ec7')
+sha256sums_aarch64=('243d6fb318a1dad316e5f3aafae45ae6b447d9bcbf472c297bf638fc0032c671')
 
 package() {
   cd "$_pkgname-linux-$CARCH"
